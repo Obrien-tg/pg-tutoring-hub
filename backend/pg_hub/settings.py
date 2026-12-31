@@ -22,9 +22,7 @@ BASE_DIR = Path(__file__).resolve().parent.parent
 (BASE_DIR / "logs").mkdir(parents=True, exist_ok=True)
 
 # SECURITY WARNING: keep the secret key used in production secret!
-SECRET_KEY = config(
-    "SECRET_KEY",
-)
+SECRET_KEY = config("SECRET_KEY")
 
 # SECURITY WARNING: don't run with debug turned on in production!
 DEBUG = config("DEBUG", default=False, cast=bool)
@@ -133,7 +131,6 @@ else:
                 )
             }
         except Exception as e:
-            print(f"❌ Error parsing DATABASE_URL: {e}")
             # Fallback to individual settings
             DATABASES = {
                 "default": {
@@ -146,7 +143,6 @@ else:
                 }
             }
     else:
-        print("⚠️  No DATABASE_URL found, using individual settings")
         DATABASES = {
             "default": {
                 "ENGINE": "django.db.backends.postgresql",
@@ -235,6 +231,7 @@ REST_FRAMEWORK = {
     ],
     "DEFAULT_THROTTLE_RATES": {
         "anon": "5/min",
+        "user": "100/min",
     },
 }
 
@@ -307,23 +304,10 @@ AXES_LOCKOUT_PARAMETERS = [
 ]
 AXES_LOCKOUT_TEMPLATE = "axes/lockout.html"
 
-# Security Settings
-if not DEBUG:
-    SECURE_SSL_REDIRECT = config("SECURE_SSL_REDIRECT", default=True, cast=bool)
-    SESSION_COOKIE_SECURE = config("SESSION_COOKIE_SECURE", default=True, cast=bool)
-    CSRF_COOKIE_SECURE = config("CSRF_COOKIE_SECURE", default=True, cast=bool)
-    SECURE_CONTENT_TYPE_NOSNIFF = True
-    SECURE_HSTS_SECONDS = 31536000  # 1 year
-    SECURE_HSTS_INCLUDE_SUBDOMAINS = True
-    SECURE_HSTS_PRELOAD = True
-
-    # Respect X-Forwarded-Proto when behind a proxy/load balancer if configured
-    if config("SECURE_PROXY_SSL_HEADER", default="", cast=str):
-        SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
-
 # Session Configuration
 SESSION_COOKIE_AGE = 86400  # 24 hours
 SESSION_SAVE_EVERY_REQUEST = True
+SESSION_EXPIRE_AT_BROWSER_CLOSE = True
 
 # Firebase Configuration
 FIREBASE_API_KEY = config("FIREBASE_API_KEY", default="")
@@ -337,7 +321,6 @@ FIREBASE_SERVICE_ACCOUNT_KEY = config("FIREBASE_SERVICE_ACCOUNT_KEY", default=""
 
 # Real-time features
 ENABLE_FIREBASE_FEATURES = config("ENABLE_FIREBASE_FEATURES", default=False, cast=bool)
-SESSION_EXPIRE_AT_BROWSER_CLOSE = True
 
 # File Upload Security
 FILE_UPLOAD_MAX_MEMORY_SIZE = 10 * 1024 * 1024  # 10MB
@@ -345,7 +328,6 @@ DATA_UPLOAD_MAX_MEMORY_SIZE = 10 * 1024 * 1024  # 10MB
 DATA_UPLOAD_MAX_NUMBER_FIELDS = 1000
 
 # Cache Configuration (for production)
-REDIS_URL = config("REDIS_URL", default="")
 if REDIS_URL:
     import dj_database_url
     redis_config = dj_database_url.parse(REDIS_URL)
@@ -363,15 +345,11 @@ else:
         }
     }
 
-# Security Settings for Production
+# Consolidated Production Security Settings
 if not DEBUG:
     # HSTS (HTTP Strict Transport Security)
-    SECURE_HSTS_SECONDS = config(
-        "SECURE_HSTS_SECONDS", default=31536000, cast=int
-    )  # 1 year
-    SECURE_HSTS_INCLUDE_SUBDOMAINS = config(
-        "SECURE_HSTS_INCLUDE_SUBDOMAINS", default=True, cast=bool
-    )
+    SECURE_HSTS_SECONDS = config("SECURE_HSTS_SECONDS", default=31536000, cast=int)
+    SECURE_HSTS_INCLUDE_SUBDOMAINS = config("SECURE_HSTS_INCLUDE_SUBDOMAINS", default=True, cast=bool)
     SECURE_HSTS_PRELOAD = config("SECURE_HSTS_PRELOAD", default=True, cast=bool)
 
     # SSL/HTTPS Settings
@@ -380,9 +358,7 @@ if not DEBUG:
     CSRF_COOKIE_SECURE = config("CSRF_COOKIE_SECURE", default=True, cast=bool)
 
     # Additional Security Headers
-    SECURE_CONTENT_TYPE_NOSNIFF = config(
-        "SECURE_CONTENT_TYPE_NOSNIFF", default=True, cast=bool
-    )
+    SECURE_CONTENT_TYPE_NOSNIFF = config("SECURE_CONTENT_TYPE_NOSNIFF", default=True, cast=bool)
     SECURE_REFERRER_POLICY = "strict-origin-when-cross-origin"
 
     # Cookie Settings
@@ -391,13 +367,15 @@ if not DEBUG:
     SESSION_COOKIE_SAMESITE = "Lax"
     CSRF_COOKIE_SAMESITE = "Strict"
 
-    # Frame options and referrer policy
+    # Frame options
     X_FRAME_OPTIONS = "DENY"
-    SECURE_REFERRER_POLICY = "strict-origin-when-cross-origin"
+
+    # Respect X-Forwarded-Proto when behind a proxy/load balancer if configured
+    if config("SECURE_PROXY_SSL_HEADER", default="", cast=str):
+        SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
 
     # Optional Content Security Policy defaults (only if django-csp middleware enabled)
     if USE_CSP and importlib.util.find_spec("csp") is not None:
-        # Safe defaults; adjust via environment if needed
         CSP_DEFAULT_SRC = ("'self'",)
         CSP_IMG_SRC = ("'self'", "data:")
         CSP_SCRIPT_SRC = ("'self'",)
